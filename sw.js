@@ -2,9 +2,10 @@
  * Оболочка и данные кэшируются при установке (данные — по списку из data/manifest.json).
  * Все файлы запрашиваются сначала из сети, без сети — из кэша. Новые файлы из манифеста подхватываются сами.
  * После изменения app.js / styles.css / index.html достаточно поменять CACHE, чтобы сбросить старый кэш. */
-var CACHE = 'trainer-v17';
+var CACHE = 'trainer-v18';
+var STATE = 'trainer-state'; // снимок прогресса для уведомлений (пишет app.js)
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest?v=2',
-  'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png', 'data/manifest.json'];
+  'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png', 'icons/badge-96.png', 'data/manifest.json'];
 
 function dataFiles() {
   return fetch('data/manifest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (m) {
@@ -21,7 +22,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== STATE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
@@ -36,4 +37,48 @@ self.addEventListener('fetch', function (e) {
       return res;
     }).catch(function () { return caches.match(e.request, { ignoreSearch: true }); }));
   }
+});
+
+/* ===== Push-уведомления =====
+ * Сервер (GitHub Actions, .github/workflows/push.yml) присылает только номер слота: {"slot":"1120"}.
+ * Текст берётся из data/config.json → push. Если раунд дня уже сделан — push.done. */
+function cachedJSON(cacheName, url) {
+  return caches.open(cacheName).then(function (c) { return c.match(url, { ignoreSearch: true }); })
+    .then(function (r) { return r ? r.json() : null; }).catch(function () { return null; });
+}
+function localDay() {
+  var d = new Date(); function p(n) { return (n < 10 ? '0' : '') + n; }
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function fill(text, snap) {
+  var ok = true;
+  var out = String(text || '').replace(/\{(due|new|streak)\}/g, function (_, k) {
+    var v = snap && snap[k]; if (v == null) { ok = false; return ''; } return v;
+  });
+  return ok ? out : null;
+}
+self.addEventListener('push', function (e) {
+  var d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
+  e.waitUntil(Promise.all([cachedJSON(CACHE, 'data/config.json'), cachedJSON(STATE, 'state.json')]).then(function (r) {
+    var P = (r[0] && r[0].push) || {}, snap = r[1];
+    var today = snap && snap.day === localDay();
+    if (snap && !today) { // счётчики устарели; серия сохраняется, только если вчера были занятия
+      var y = new Date(Date.now() - 864e5), yd = y.getFullYear() + '-' + (y.getMonth() < 9 ? '0' : '') + (y.getMonth() + 1) + '-' + (y.getDate() < 10 ? '0' : '') + y.getDate();
+      snap = { streak: snap.day === yd ? snap.streakTomorrow : 0 };
+    }
+    var t = (today && snap.done) ? P.done : ((P.slots && P.slots[d.slot]) || P['default']);
+    t = t || { title: 'Study Planner', body: 'Есть задания на сегодня' };
+    var body = fill(t.body, snap); if (body == null) body = (P['default'] && P['default'].body) || '';
+    return self.registration.showNotification(t.title || 'Study Planner', {
+      body: body, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png',
+      tag: 'study-reminder', renotify: true, data: { url: './' }
+    });
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) if ('focus' in list[i]) return list[i].focus();
+    return self.clients.openWindow('./');
+  }));
 });

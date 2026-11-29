@@ -41,5 +41,35 @@
  "pin": {
   "salt": "e965b855b7314bb6",
   "hash": "70c745d2b78bb73a2d6e1299c1bf9432ae4560fb59b70ca84bfe2659482f12b8"
+ },
+ "push": {
+  "vapidPublic": "BCuwyCeC7ru7VgfvQICVoazBJN-PQEtzThdElfmIT4V8tyHWDMJnRFgnPkJtAHJCSFpORZ3OZNgCasE0NtvzkSw",
+  "times": [
+   "11:20",
+   "13:30",
+   "21:00"
+  ],
+  "slots": {
+   "1120": {
+    "title": "Study Planner",
+    "body": "Есть задания на сегодня"
+   },
+   "1330": {
+    "title": "Study Planner",
+    "body": "Есть задания на сегодня"
+   },
+   "2100": {
+    "title": "Study Planner",
+    "body": "Есть задания на сегодня"
+   }
+  },
+  "done": {
+   "title": "Study Planner",
+   "body": "На сегодня всё"
+  },
+  "default": {
+   "title": "Study Planner",
+   "body": "Есть задания на сегодня"
+  }
  }
 }

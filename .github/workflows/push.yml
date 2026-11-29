@@ -1,0 +1,36 @@
+name: Напоминания
+# 11:20, 13:30 и 21:00 по Москве. Cron в UTC и на 15 минут раньше — скрипт сам ждёт точного времени.
+on:
+  schedule:
+    - cron: '5 8 * * *'
+    - cron: '15 10 * * *'
+    - cron: '45 17 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Слот: 1120, 1330 или 2100'
+        required: true
+        default: '1330'
+permissions:
+  contents: read
+concurrency:
+  group: push-reminder
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: web-push
+        working-directory: tools/push
+        run: npm install --no-save --no-audit --no-fund web-push@3
+      - name: Отправить
+        run: node tools/push/send.mjs
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SLOT: ${{ inputs.slot }}

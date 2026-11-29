@@ -56,7 +56,60 @@
     s.settings = s.settings || {}; s.bank = s.bank || { count: 0, version: '' };
     return s;
   }
-  function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* без localStorage работаем в памяти */ } }
+  function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* без localStorage работаем в памяти */ } pushSnap(); }
+
+  // Снимок для уведомлений: service worker не видит localStorage, поэтому кладём короткую сводку в Cache Storage
+  var snapT = null;
+  function pushSnap() {
+    clearTimeout(snapT);
+    snapT = setTimeout(function () {
+      if (!QS.length || !window.caches) return;
+      try {
+        var due = dueList().filter(dailyOk).length, nl = Math.min(newLeft(), newList(weekScope()).filter(dailyOk).length);
+        var sk = streak(), act = !!(S.days[today()] && S.days[today()].rounds);
+        var snap = { day: today(), done: due + nl === 0, due: due, 'new': nl, streak: sk, streakTomorrow: act ? sk : 0 };
+        caches.open('trainer-state').then(function (c) {
+          return c.put('state.json', new Response(JSON.stringify(snap), { headers: { 'Content-Type': 'application/json' } }));
+        }).catch(function () {});
+      } catch (e) { /* не критично */ }
+    }, 300);
+  }
+
+  // =====================================================================
+  // Push-уведомления (отправляет GitHub Actions, см. docs/PUSH.md)
+  // =====================================================================
+  var PUSH = { sub: null, checked: false };
+  function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function pushCfg() { return CFG.push || {}; }
+  function b64u(str) {
+    var p = '='.repeat((4 - str.length % 4) % 4), raw = atob((str + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a;
+  }
+  function pushRefresh() {
+    if (!pushSupported()) { PUSH.checked = true; return Promise.resolve(); }
+    return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })
+      .then(function (s) { PUSH.sub = s; PUSH.checked = true; }).catch(function () { PUSH.checked = true; });
+  }
+  function pushCardHtml() {
+    var times = (pushCfg().times || []).join(', ');
+    var h = '<h3>Уведомления</h3>';
+    if (!pushSupported()) return h + '<p class="small muted">Работают в установленном приложении на Android. Открой Study Planner с главного экрана.</p>';
+    if (Notification.permission === 'denied') return h + '<p class="small muted">Уведомления запрещены. Разреши их для Study Planner: настройки Android → Приложения → Study Planner → Уведомления.</p>';
+    if (!PUSH.checked) return h + '<p class="small muted">Проверяю…</p>';
+    if (!PUSH.sub) return h + '<p class="small muted">Напоминания в ' + esc(times) + '. Если раунд дня уже сделан — короткое «на сегодня всё».</p><button class="btn full mt" data-act="pushon">Включить уведомления</button>';
+    var key = JSON.stringify(PUSH.sub);
+    return h + '<p class="small muted">Включены на этом телефоне: ' + esc(times) + '.</p>' +
+      '<p class="small mt">Чтобы они приходили, ключ телефона один раз добавляется в GitHub (секрет PUSH_SUBSCRIPTION).</p>' +
+      '<div class="actions"><button class="btn full" data-act="pushcopy">Скопировать ключ телефона</button>' +
+      '<button class="btn ghost full" data-act="pushtest">Проверить уведомление</button>' +
+      '<button class="btn ghost full" data-act="pushoff">Выключить</button></div>' +
+      '<textarea id="pushKey" class="report mt" rows="3" readonly hidden>' + esc(key) + '</textarea>';
+  }
+  function pushCardUpdate() { var c = $('#pushCard'); if (c) c.innerHTML = pushCardHtml(); }
+  function copyText(txt, ta) {
+    function fallback() { if (ta) { ta.hidden = false; ta.removeAttribute('readonly'); ta.focus(); ta.select(); try { document.execCommand('copy'); toast('Скопировано'); } catch (e) { toast('Выдели текст и скопируй вручную'); } ta.setAttribute('readonly', ''); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('Скопировано'); }, fallback); else fallback();
+  }
   var S = load();
   function applySkin() {
     var k = S.settings.skin || 'accent', root = document.documentElement;
@@ -471,7 +524,7 @@
     if (LOCKED) return renderLock();
     if (R) return renderRound();
     if (sub === 'report') return renderReport();
-    if (tab === 'home') renderHome(); else if (tab === 'week') renderWeek(); else renderProgress();
+    if (tab === 'home') { renderHome(); pushSnap(); } else if (tab === 'week') renderWeek(); else renderProgress();
   }
 
   // =====================================================================
@@ -755,8 +808,10 @@
     html += '</div></div><div class="card"><h3>Новых вопросов в день</h3><div class="seg mt">';
     [5, 10, 15, 20].forEach(function (n) { html += '<button data-act="daily" data-n="' + n + '" class="' + (dailyNew() === n ? 'on' : '') + '">' + n + '</button>'; });
     html += '</div></div>';
+    html += '<div class="card" id="pushCard">' + pushCardHtml() + '</div>';
     html += '<div class="card"><h3>Копия прогресса</h3><p class="small muted">Прогресс хранится в памяти телефона. Если очистить данные браузера, он пропадёт. Раз в неделю сохраняй копию в файл.</p>' +
       '<div class="actions"><button class="btn full" data-act="export">Сохранить копию прогресса</button><button class="btn ghost full" data-act="import">Загрузить копию</button></div><input type="file" id="importFile" accept="application/json,.json" hidden></div>';
+    if (!PUSH.checked) pushRefresh().then(pushCardUpdate);
     html += '<div class="card"><h3>Вопросы</h3><p class="small muted">В банке ' + QS.length + ' ' + plural(QS.length, 'вопрос', 'вопроса', 'вопросов') + (VERSION ? ' · версия ' + esc(VERSION) : '') + '. С интернетом обновляется при каждом открытии.</p><button class="btn ghost full mt" data-act="update">Проверить обновления</button></div>';
     $('#view').innerHTML = html;
   }
@@ -841,6 +896,27 @@
     },
     report: function () { sub = 'report'; render(); window.scrollTo(0, 0); },
     closereport: function () { sub = null; render(); },
+    pushon: function () {
+      var key = pushCfg().vapidPublic; if (!key) return toast('Уведомления ещё не настроены');
+      Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') { pushCardUpdate(); throw new Error('denied'); }
+        return navigator.serviceWorker.ready;
+      }).then(function (r) {
+        return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+      }).then(function (sub) { PUSH.sub = sub; pushCardUpdate(); toast('Включено. Теперь скопируй ключ'); })
+        .catch(function (e) { if (e && e.message !== 'denied') toast('Не получилось включить. Нужен интернет'); });
+    },
+    pushcopy: function () { if (PUSH.sub) copyText(JSON.stringify(PUSH.sub), $('#pushKey')); },
+    pushtest: function () {
+      var t = pushCfg()['default'] || { title: 'Study Planner', body: 'Есть задания на сегодня' };
+      navigator.serviceWorker.ready.then(function (r) {
+        return r.showNotification(t.title, { body: t.body, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png', tag: 'study-test' });
+      }).catch(function () { toast('Не получилось показать уведомление'); });
+    },
+    pushoff: function () {
+      if (!PUSH.sub) return;
+      PUSH.sub.unsubscribe().then(function () { PUSH.sub = null; pushCardUpdate(); toast('Уведомления выключены'); });
+    },
     copyreport: function () {
       var ta = $('#reportText'), txt = ta.value;
       function fallback() { ta.removeAttribute('readonly'); ta.focus(); ta.select(); try { document.execCommand('copy'); toast('Скопировано'); } catch (e) { toast('Выдели текст и скопируй вручную'); } ta.setAttribute('readonly', ''); }
