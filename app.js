@@ -67,12 +67,30 @@
       try {
         var due = dueList().filter(dailyOk).length, nl = Math.min(newLeft(), newList(weekScope()).filter(dailyOk).length);
         var sk = streak(), act = !!(S.days[today()] && S.days[today()].rounds);
-        var snap = { day: today(), done: due + nl === 0, due: due, 'new': nl, streak: sk, streakTomorrow: act ? sk : 0 };
+        var snap = { day: today(), done: due + nl === 0, due: due, 'new': nl, streak: sk, streakTomorrow: act ? sk : 0, terms: pushTerms('term'), excel: pushTerms('excel') };
         caches.open('trainer-state').then(function (c) {
           return c.put('state.json', new Response(JSON.stringify(snap), { headers: { 'Content-Type': 'application/json' } }));
         }).catch(function () {});
       } catch (e) { /* не критично */ }
     }, 300);
+  }
+
+  // Понятия для текста уведомлений: ещё не выученные, сначала из «Работы над ошибками», затем темы недели, затем всё остальное
+  function pushTerms(kind) {
+    var topics = kind === 'excel' ? ['excel'] : ['metrics', 'marketing', 'stats', 'cases'], out = [], seen = {};
+    var ws = weekScope(), rest = QS.filter(function (q) { return !isLearned(q.id); });
+    var order = fixList().concat(rest.filter(function (q) { return ws && inScope(q, ws); }), shuffle(rest));
+    order.forEach(function (q) {
+      if (out.length >= 12 || topics.indexOf(q.topic) < 0 || isLearned(q.id)) return;
+      var t = String(q.t || '').split(' — ')[0].trim();
+      if (kind === 'excel') { if (!/^[А-ЯЁA-Z.]{2,}$/.test(t)) return; }
+      else {
+        if (t.length > 28 || /[?«»:≠]| vs /.test(t) || /^(Почему|Связь|Как|Сколько|Что|Это|Какой|Какая|Где|Когда)(\s|$)/i.test(t)) return;
+        if (/^[А-ЯЁA-Z][а-яёa-z]/.test(t)) t = t.charAt(0).toLowerCase() + t.slice(1); // «медиана», но DAU и CTR как есть
+      }
+      if (!seen[t]) { seen[t] = 1; out.push(t); }
+    });
+    return out;
   }
 
   // =====================================================================
@@ -96,7 +114,7 @@
     if (!pushSupported()) return h + '<p class="small muted">Работают в установленном приложении на Android. Открой Study Planner с главного экрана.</p>';
     if (Notification.permission === 'denied') return h + '<p class="small muted">Уведомления запрещены. Разреши их для Study Planner: настройки Android → Приложения → Study Planner → Уведомления.</p>';
     if (!PUSH.checked) return h + '<p class="small muted">Проверяю…</p>';
-    if (!PUSH.sub) return h + '<p class="small muted">Напоминания в ' + esc(times) + '. Если раунд дня уже сделан — короткое «на сегодня всё».</p><button class="btn full mt" data-act="pushon">Включить уведомления</button>';
+    if (!PUSH.sub) return h + '<p class="small muted">Напоминания в ' + esc(times) + ' — с понятиями, которые ты ещё не выучила. Если раунд дня уже сделан — «на сегодня всё».</p><button class="btn full mt" data-act="pushon">Включить уведомления</button>';
     var key = JSON.stringify(PUSH.sub);
     return h + '<p class="small muted">Включены на этом телефоне: ' + esc(times) + '.</p>' +
       '<p class="small mt">Чтобы они приходили, ключ телефона один раз добавляется в GitHub (секрет PUSH_SUBSCRIPTION).</p>' +
@@ -908,7 +926,10 @@
     },
     pushcopy: function () { if (PUSH.sub) copyText(JSON.stringify(PUSH.sub), $('#pushKey')); },
     pushtest: function () {
-      var t = pushCfg()['default'] || { title: 'Study Planner', body: 'Есть задания на сегодня' };
+      var ms = pushCfg().messages || [], t = ms[Math.floor(Math.random() * ms.length)] || pushCfg()['default'] || { title: 'Study Planner', body: 'Иди сюда быстро' };
+      var tt = pushTerms('term'), te = pushTerms('excel');
+      if (/\{term\}/.test(t.body) && !tt.length || /\{excel\}/.test(t.body) && !te.length) t = pushCfg()['default'] || t;
+      t = { title: t.title, body: String(t.body).replace('{term}', tt[0] || '').replace('{excel}', te[0] || '') };
       navigator.serviceWorker.ready.then(function (r) {
         return r.showNotification(t.title, { body: t.body, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png', tag: 'study-test' });
       }).catch(function () { toast('Не получилось показать уведомление'); });

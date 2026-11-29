@@ -2,7 +2,7 @@
  * Оболочка и данные кэшируются при установке (данные — по списку из data/manifest.json).
  * Все файлы запрашиваются сначала из сети, без сети — из кэша. Новые файлы из манифеста подхватываются сами.
  * После изменения app.js / styles.css / index.html достаточно поменять CACHE, чтобы сбросить старый кэш. */
-var CACHE = 'trainer-v18';
+var CACHE = 'trainer-v19';
 var STATE = 'trainer-state'; // снимок прогресса для уведомлений (пишет app.js)
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest?v=2',
   'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/apple-touch-icon-v2.png', 'icons/badge-96.png', 'data/manifest.json'];
@@ -41,7 +41,8 @@ self.addEventListener('fetch', function (e) {
 
 /* ===== Push-уведомления =====
  * Сервер (GitHub Actions, .github/workflows/push.yml) присылает только номер слота: {"slot":"1120"}.
- * Текст берётся из data/config.json → push. Если раунд дня уже сделан — push.done. */
+ * Текст — случайный из data/config.json → push.messages ({term}, {excel} — невыученные понятия из снимка прогресса).
+ * Если раунд дня уже сделан — push.done. */
 function cachedJSON(cacheName, url) {
   return caches.open(cacheName).then(function (c) { return c.match(url, { ignoreSearch: true }); })
     .then(function (r) { return r ? r.json() : null; }).catch(function () { return null; });
@@ -50,28 +51,40 @@ function localDay() {
   var d = new Date(); function p(n) { return (n < 10 ? '0' : '') + n; }
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
+function pick(arr) { return arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null; }
 function fill(text, snap) {
   var ok = true;
-  var out = String(text || '').replace(/\{(due|new|streak)\}/g, function (_, k) {
-    var v = snap && snap[k]; if (v == null) { ok = false; return ''; } return v;
+  var out = String(text || '').replace(/\{(due|new|streak|term|excel)\}/g, function (_, k) {
+    var v = k === 'term' ? pick(snap && snap.terms) : k === 'excel' ? pick(snap && snap.excel) : (snap && snap[k]);
+    if (v == null) { ok = false; return ''; } return v;
   });
   return ok ? out : null;
 }
 self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
-  e.waitUntil(Promise.all([cachedJSON(CACHE, 'data/config.json'), cachedJSON(STATE, 'state.json')]).then(function (r) {
-    var P = (r[0] && r[0].push) || {}, snap = r[1];
+  e.waitUntil(Promise.all([cachedJSON(CACHE, 'data/config.json'), cachedJSON(STATE, 'state.json'), cachedJSON(STATE, 'last.json')]).then(function (r) {
+    var P = (r[0] && r[0].push) || {}, snap = r[1], last = (r[2] && r[2].i);
     var today = snap && snap.day === localDay();
-    if (snap && !today) { // счётчики устарели; серия сохраняется, только если вчера были занятия
+    if (snap && !today) { // счётчики устарели; серия сохраняется, только если вчера были занятия; понятия остаются
       var y = new Date(Date.now() - 864e5), yd = y.getFullYear() + '-' + (y.getMonth() < 9 ? '0' : '') + (y.getMonth() + 1) + '-' + (y.getDate() < 10 ? '0' : '') + y.getDate();
-      snap = { streak: snap.day === yd ? snap.streakTomorrow : 0 };
+      snap = { streak: snap.day === yd ? snap.streakTomorrow : 0, terms: snap.terms, excel: snap.excel };
     }
-    var t = (today && snap.done) ? P.done : ((P.slots && P.slots[d.slot]) || P['default']);
-    t = t || { title: 'Study Planner', body: 'Есть задания на сегодня' };
-    var body = fill(t.body, snap); if (body == null) body = (P['default'] && P['default'].body) || '';
-    return self.registration.showNotification(t.title || 'Study Planner', {
-      body: body, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png',
-      tag: 'study-reminder', renotify: true, data: { url: './' }
+    var t = null, body = null, idx = -1;
+    if (today && snap.done) { t = P.done; body = fill(t && t.body, snap); }
+    else {
+      // случайный текст из push.messages, не тот же, что в прошлый раз, и только если есть чем заполнить
+      var ms = (P.messages || []).map(function (m, i) { return { m: m, i: i, b: fill(m.body, snap) }; })
+        .filter(function (x) { return x.b != null; });
+      var pool = ms.length > 1 ? ms.filter(function (x) { return x.i !== last; }) : ms;
+      var c = pick(pool); if (c) { t = c.m; body = c.b; idx = c.i; }
+    }
+    if (!t || body == null) { t = P['default'] || { title: 'Study Planner', body: 'Иди сюда быстро' }; body = t.body; }
+    var saveLast = idx >= 0 ? caches.open(STATE).then(function (c) { return c.put('last.json', new Response(JSON.stringify({ i: idx }))); }).catch(function () {}) : Promise.resolve();
+    return saveLast.then(function () {
+      return self.registration.showNotification(t.title || 'Study Planner', {
+        body: body, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png',
+        tag: 'study-reminder', renotify: true, data: { url: './' }
+      });
     });
   }));
 });

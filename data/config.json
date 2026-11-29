@@ -49,27 +49,39 @@
    "13:30",
    "21:00"
   ],
-  "slots": {
-   "1120": {
-    "title": "Study Planner",
-    "body": "Есть задания на сегодня"
-   },
-   "1330": {
-    "title": "Study Planner",
-    "body": "Есть задания на сегодня"
-   },
-   "2100": {
-    "title": "Study Planner",
-    "body": "Есть задания на сегодня"
-   }
-  },
   "done": {
    "title": "Study Planner",
    "body": "На сегодня всё"
   },
   "default": {
    "title": "Study Planner",
-   "body": "Есть задания на сегодня"
-  }
+   "body": "Иди сюда быстро"
+  },
+  "messages": [
+   {
+    "title": "Смерть в нищете",
+    "body": "печатает…"
+   },
+   {
+    "title": "Study Planner",
+    "body": "Ты, конечно же, знаешь, что такое {term}…"
+   },
+   {
+    "title": "Study Planner",
+    "body": "Иди сюда быстро"
+   },
+   {
+    "title": "Study Planner",
+    "body": "Все уже знают про {term}, кроме тебя"
+   },
+   {
+    "title": "Study Planner",
+    "body": "Не позорься и иди повтори, что такое {term}"
+   },
+   {
+    "title": "Study Planner",
+    "body": "Не позорься и иди повтори, как работает {excel} в Excel"
+   }
+  ]
  }
 }
