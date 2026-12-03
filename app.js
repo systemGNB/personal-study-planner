@@ -37,7 +37,7 @@
   // Данные (загружаются из data/)
   // =====================================================================
   var CFG = {
-    roundSize: 10, dailyNewDefault: 10, intervals: [0, 1, 3, 7, 14, 30, 60], learnedBox: 2,
+    roundSize: 10, dailyNewDefault: 10, intervals: [0, 3, 7, 14, 30, 60, 90], learnedBox: 2,
     xp: { r: 10, p: 5, w: 2 }, levels: [[0, 'Стажёр']]
   };
   var VERSION = '', TOPICS = [], TOPIC = {}, QS = [], BY_ID = {}, WEEKS = [], CHANGES = [], CONCEPTS = {};
@@ -194,6 +194,7 @@
           });
           QS = qs; BY_ID = {}; QS.forEach(function (q) { BY_ID[q.id] = q; });
           VERSION = m.version || '';
+          migrateIntervals();
           var n = QS.length;
           if (S.bank.count && n > S.bank.count) setTimeout(function () { toast('Новые вопросы: +' + (n - S.bank.count)); }, 500);
           else if (S.bank.version && VERSION && VERSION !== S.bank.version) setTimeout(function () { toast('Приложение обновлено — смотри «Что нового» в «Прогрессе»'); }, 500);
@@ -249,6 +250,25 @@
   function weakList(f) {
     return QS.filter(function (q) { return weakness(q) > 0 && !isLearned(q.id) && inScope(q, f); }) // выученные выходят из списка
       .sort(function (a, b) { return weakness(b) - weakness(a) || (st(b.id).wrong - st(a.id).wrong); });
+  }
+
+  // Последний ответ по каждому вопросу (из журнала)
+  function lastMap() { var m = {}; S.log.forEach(function (l) { m[l.id] = l; }); return m; }
+  // Повторы вне расписания: не берём то, на что верно ответила в последние 3 дня; дальше — что давно не видела
+  function restOrder(pool) {
+    var m = lastMap(), from = addDays(today(), -2);
+    return shuffle(pool).filter(function (q) { var l = m[q.id]; return !(l && l.g === 'r' && l.d >= from); })
+      .sort(function (a, b) { var x = m[a.id] ? m[a.id].d : '', y = m[b.id] ? m[b.id].d : ''; return x < y ? -1 : x > y ? 1 : 0; });
+  }
+  // Переход на новые интервалы: верный ответ больше не возвращается на следующий день
+  function migrateIntervals() {
+    if (S.settings.iv === 3) return;
+    var m = lastMap(), I = CFG.intervals;
+    Object.keys(S.q).forEach(function (id) {
+      var s = S.q[id], l = m[id];
+      if (s && l && l.g === 'r' && s.box >= 1) { var d = addDays(l.d, I[Math.min(s.box, I.length - 1)]); if (d > s.due) s.due = d; }
+    });
+    S.settings.iv = 3; save();
   }
 
   // Работа над ошибками = «Не помню» + ошибки; сначала «Не помню», затем самые слабые
@@ -631,8 +651,15 @@
     }
     else if (mode === 'free' || mode === 'tag') {
       var pool = QS.filter(function (q) { return inScope(q, f); });
-      if (mode === 'tag') { var dueT = dueList(f), freshT = shuffle(newList(f)); items = dueT.concat(freshT).slice(0, N); if (items.length < N) items = items.concat(shuffle(pool.filter(function (q) { return items.indexOf(q) < 0; })).slice(0, N - items.length)); }
-      else { if (!f) pool = pool.filter(dailyOk); var seen = pool.filter(function (q) { return st(q.id); }); items = shuffle(seen.length >= 5 ? seen : pool).slice(0, N); }
+      if (!f) pool = pool.filter(dailyOk);
+      // сначала то, что пора повторить, потом новые вопросы (темы недели), потом давно не виденные;
+      // верно решённое за последние 3 дня не попадает
+      var dueF = dueList(f).filter(function (q) { return pool.indexOf(q) >= 0; });
+      var freshF = shuffle(newList(f || weekScope())).filter(function (q) { return pool.indexOf(q) >= 0; });
+      items = dueF.concat(freshF);
+      if (items.length < N) items = items.concat(restOrder(pool.filter(function (q) { return st(q.id) && items.indexOf(q) < 0; })));
+      if (items.length < N) items = items.concat(shuffle(pool.filter(function (q) { return !st(q.id) && items.indexOf(q) < 0; })));
+      items = items.slice(0, N);
     } else {
       var due = dueList(f), fresh = shuffle(newList(f || weekScope()));
       if (!f) { due = due.filter(dailyOk); fresh = fresh.filter(dailyOk); }
