@@ -923,7 +923,7 @@
       var all = READING.filter(function (it) { return it.kind === k[0]; });
       if (!all.length) return;
       var unread = all.filter(function (it) { return !readDone(it.id); }), read = all.filter(function (it) { return readDone(it.id); });
-      html += '<div class="card rdl"><div class="rdl-h"><h3>' + k[1] + '</h3><span class="muted small">' + read.length + '&nbsp;из&nbsp;' + all.length + '</span></div>';
+      html += '<div class="card rdl k-' + k[0] + '"><div class="rdl-h"><h3><i class="rdl-dot"></i>' + k[1] + '</h3><span class="muted small">' + read.length + '&nbsp;из&nbsp;' + all.length + '</span></div>';
       if (!unread.length) html += '<p class="small muted">Всё прочитано. Новые появятся с обновлением.</p>';
       unread.slice(0, 3).forEach(function (it) {
         html += '<div class="rdl-row"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer"><span class="rdl-co">' + esc(it.company) + '</span>' + esc(it.title) + '</a>' +
