@@ -614,7 +614,7 @@
     if (LOCKED) return renderLock();
     if (R) return renderRound();
     if (sub === 'report') return renderReport();
-    if (tab === 'home') { renderHome(); pushSnap(); } else if (tab === 'week') renderWeek(); else if (tab === 'read') renderRead(); else renderProgress();
+    if (tab === 'home') { renderHome(); pushSnap(); } else if (tab === 'week') renderWeek(); else renderProgress();
   }
 
   // =====================================================================
@@ -678,14 +678,7 @@
       tags.forEach(function (x) { html += '<button data-act="tag" data-tag="' + esc(x.t) + '">' + esc(x.t) + ' · ' + x.n + '</button>'; });
       html += '</div>';
     }
-    var extras = TOPICS.filter(function (tp) { return tp.extra && QS.some(function (q) { return q.topic === tp.id; }); });
-    if (extras.length) {
-      html += '<h2>Дополнительно <span class="muted small">по желанию</span></h2>';
-      extras.forEach(function (tp) {
-        var es = scopeStats({ topic: tp.id });
-        html += '<button class="card row" data-act="extra" data-topic="' + esc(tp.id) + '" style="width:100%;text-align:left"><div><h3>' + esc(tp.name) + '</h3><div class="muted small">' + (tp.desc ? esc(tp.desc) + ' · ' : '') + es.learned + '&nbsp;из&nbsp;' + es.total + '</div></div><span class="link">Открыть</span></button>';
-      });
-    }
+    html += readBlock();
     var w = currentWeek();
     if (w) {
       var nl2 = (w.links || []).length;
@@ -920,33 +913,28 @@
     $('#view').innerHTML = html;
   }
 
-  // ===== Читать: кейсы, статьи и истории продуктов — ссылки, по 3 на выбор, без вопросов =====
-  var READ_KINDS = [['case', 'Кейсы и статьи'], ['story', 'Истории продуктов']];
+  // ===== Дополнительно: статьи с кейсами и с историями продуктов — ссылки, по 3 на выбор, без вопросов =====
+  var READ_KINDS = [['case', 'Статьи с кейсами'], ['story', 'Статьи с историями']];
   function readDone(id) { return !!(S.read && S.read[id]); }
-  function readCard(it) {
-    return '<div class="card rd"><div class="rd-co">' + esc(it.company) + '<span class="muted"> · ' + esc(it.source || '') + '</span></div>' +
-      '<a class="rd-t" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + '</a>' +
-      '<div class="rd-act"><a class="btn small-btn" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">Открыть</a>' +
-      '<button class="btn ghost small-btn" data-act="readdone" data-id="' + esc(it.id) + '">Прочитала</button></div></div>';
-  }
-  function renderRead() {
-    var html = '<div class="top"><div><h1>Читать</h1><div class="date">Кейсы, статьи и истории продуктов</div></div></div>';
-    if (!READING.length) html += '<div class="card muted">Список не загрузился. Подключись к интернету и открой приложение снова.</div>';
+  function readBlock() {
+    if (!READING.length) return '';
+    var html = '<h2>Дополнительно <span class="muted small">почитать</span></h2>';
     READ_KINDS.forEach(function (k) {
       var all = READING.filter(function (it) { return it.kind === k[0]; });
       if (!all.length) return;
       var unread = all.filter(function (it) { return !readDone(it.id); }), read = all.filter(function (it) { return readDone(it.id); });
-      html += '<h2>' + k[1] + '</h2>';
-      if (!unread.length) html += '<div class="card muted small">Всё прочитано. Новые появятся с обновлением.</div>';
-      unread.slice(0, 3).forEach(function (it) { html += readCard(it); });
-      if (unread.length > 3) html += '<p class="small muted rd-more">Ещё ' + (unread.length - 3) + ' в очереди — появятся, когда отметишь прочитанное.</p>';
-      if (read.length) {
-        html += '<details class="rd-done"><summary>Прочитано: ' + read.length + '</summary>' + read.map(function (it) {
-          return '<div class="rd-line"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(it.company) + '.</b> ' + esc(it.title) + '</a><button class="link" data-act="readundo" data-id="' + esc(it.id) + '">Вернуть</button></div>';
-        }).join('') + '</details>';
-      }
+      html += '<div class="card rdl"><div class="rdl-h"><h3>' + k[1] + '</h3><span class="muted small">' + read.length + '&nbsp;из&nbsp;' + all.length + '</span></div>';
+      if (!unread.length) html += '<p class="small muted">Всё прочитано. Новые появятся с обновлением.</p>';
+      unread.slice(0, 3).forEach(function (it) {
+        html += '<div class="rdl-row"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer"><span class="rdl-co">' + esc(it.company) + '</span>' + esc(it.title) + '</a>' +
+          '<button class="rdl-ok" data-act="readdone" data-id="' + esc(it.id) + '" aria-label="Прочитала">✓</button></div>';
+      });
+      if (read.length) html += '<details class="rd-done"><summary>Прочитанные</summary>' + read.map(function (it) {
+        return '<div class="rd-line"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(it.company) + '.</b> ' + esc(it.title) + '</a><button class="link" data-act="readundo" data-id="' + esc(it.id) + '">Вернуть</button></div>';
+      }).join('') + '</details>';
+      html += '</div>';
     });
-    $('#view').innerHTML = html;
+    return html;
   }
 
   function reportText() {
@@ -1053,8 +1041,8 @@
       if (!PUSH.sub) return;
       PUSH.sub.unsubscribe().then(function () { PUSH.sub = null; pushCardUpdate(); toast('Уведомления выключены'); });
     },
-    readdone: function (el) { if (!S.read) S.read = {}; S.read[el.getAttribute('data-id')] = today(); save(); renderRead(); },
-    readundo: function (el) { if (S.read) delete S.read[el.getAttribute('data-id')]; save(); renderRead(); },
+    readdone: function (el) { if (!S.read) S.read = {}; S.read[el.getAttribute('data-id')] = today(); save(); render(); },
+    readundo: function (el) { if (S.read) delete S.read[el.getAttribute('data-id')]; save(); render(); },
     copyreport: function () {
       var ta = $('#reportText'), txt = ta.value;
       function fallback() { ta.removeAttribute('readonly'); ta.focus(); ta.select(); try { document.execCommand('copy'); toast('Скопировано'); } catch (e) { toast('Выдели текст и скопируй вручную'); } ta.setAttribute('readonly', ''); }

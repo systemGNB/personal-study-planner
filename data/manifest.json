@@ -1,5 +1,5 @@
 {
- "version": "2026-12-04.2",
+ "version": "2026-12-04.3",
  "topics": "topics.json",
  "config": "config.json",
  "weeks": "weeks.json",
@@ -9,8 +9,7 @@
   "bank/marketing-base.json",
   "bank/stats-base.json",
   "bank/sql-base.json",
-  "bank/excel-base.json",
-  "bank/theory-base.json"
+  "bank/excel-base.json"
  ],
  "concepts": "concepts.json",
  "reading": "reading.json"

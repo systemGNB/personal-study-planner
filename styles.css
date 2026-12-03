@@ -483,3 +483,15 @@ ol.errs{padding-left:28px}
 .tab{font-size:14px;padding:10px 4px;gap:4px}
 @media (max-width:419px){ .tab .ti{display:none} .tab{font-size:13.5px} }
 .dgroups{max-width:none}
+/* Дополнительно: компактный список статей */
+.rdl{padding:14px 16px}
+.rdl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.rdl-h h3{font-size:17px}
+.rdl-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rdl-h+.rdl-row{border-top:0}
+.rdl-row a{flex:1;min-width:0;color:var(--ink);text-decoration:none;font-size:15px;line-height:1.3;font-weight:600;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rdl-co{display:block;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+.rdl-ok{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:16px;font-weight:800;line-height:1}
+.rdl .rd-done{margin:6px 0 0;padding:8px 0 0;background:none;border-top:1px solid var(--line);border-radius:0}
+.rdl .rd-done summary{font-size:14px;color:var(--muted)}
