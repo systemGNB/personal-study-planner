@@ -83,5 +83,34 @@
     "body": "Не позорься и иди повтори, как работает {excel} в Excel"
    }
   ]
- }
+ },
+ "dailyPerTopic": 5,
+ "daily": [
+  {
+   "name": "SQL",
+   "topics": [
+    "sql"
+   ]
+  },
+  {
+   "name": "Excel",
+   "topics": [
+    "excel"
+   ]
+  },
+  {
+   "name": "Метрики",
+   "topics": [
+    "metrics",
+    "marketing"
+   ]
+  },
+  {
+   "name": "Статистика",
+   "topics": [
+    "stats"
+   ]
+  }
+ ],
+ "dailyMaxDue": 3
 }

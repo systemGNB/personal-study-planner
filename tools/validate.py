@@ -102,6 +102,16 @@ def main():
         for l in c.get('links', []):
             if not str(l.get('url', '')).startswith('https://'):
                 errors.append(f'concepts.json [{cid}]: ссылка без https')
+    # reading.json: ссылки «Читать» — id уникальны, kind case|story, есть компания, заголовок и https-ссылка
+    rd = (load(m['reading']) or {}).get('items', []) if m.get('reading') else []
+    rseen = set()
+    for it in rd:
+        rid = it.get('id')
+        if not rid or rid in rseen: errors.append(f'reading.json: пустой или повторный id {rid}')
+        rseen.add(rid)
+        if it.get('kind') not in ('case', 'story'): errors.append(f'reading.json [{rid}]: kind должен быть case или story')
+        if not it.get('company') or not it.get('title'): errors.append(f'reading.json [{rid}]: нет компании или заголовка')
+        if not str(it.get('url', '')).startswith('https://'): errors.append(f'reading.json [{rid}]: ссылка без https')
     for k in ('config', 'weeks', 'changelog'):
         if m.get(k):
             load(m[k])

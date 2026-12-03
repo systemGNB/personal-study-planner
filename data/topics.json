@@ -26,17 +26,6 @@
    "style": "ink"
   },
   {
-   "id": "cases",
-   "name": "Продуктовые кейсы",
-   "style": "outline"
-  },
-  {
-   "id": "articles",
-   "name": "Кейсы из статей",
-   "style": "lav",
-   "wide": true
-  },
-  {
    "id": "powerbi",
    "name": "Power BI",
    "style": "peri",
@@ -60,13 +49,6 @@
    "style": "outline",
    "extra": true,
    "desc": "СУБД, OLTP и OLAP, хранилища, ETL"
-  },
-  {
-   "id": "history",
-   "name": "История продуктов",
-   "style": "lav",
-   "extra": true,
-   "desc": "Как развивались известные приложения"
   }
  ]
 }

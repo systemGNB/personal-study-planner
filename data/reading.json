@@ -1,0 +1,175 @@
+{
+ "items": [
+  {
+   "id": "c-samokat",
+   "kind": "case",
+   "company": "Самокат",
+   "title": "Как сделать А/B-тест в офлайне, на примере ускорения доставки в Самокате",
+   "url": "https://habr.com/ru/articles/821777",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-otp",
+   "kind": "case",
+   "company": "ОТП Банк",
+   "title": "История одного редизайна. Экран карты в мобильном приложении ОТП Банка",
+   "url": "https://habr.com/ru/articles/909442",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-duolingo",
+   "kind": "case",
+   "company": "Duolingo",
+   "title": "Meaningful metrics: How data sharpened the focus of product teams",
+   "url": "https://blog.duolingo.com/growth-model-duolingo",
+   "source": "Duolingo Blog, англ.",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-avito-design",
+   "kind": "case",
+   "company": "Авито",
+   "title": "5 дизайн-экспериментов, которые помогли повысить спрос на услуги в Авито",
+   "url": "https://vc.ru/design/773620-5-dizain-eksperimentov-kotorye-pomogli-povysit-spros-na-uslugi-v-avito",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-spotify-dw",
+   "kind": "case",
+   "company": "Spotify",
+   "title": "What made Discover Weekly one of our most successful feature launches to date?",
+   "url": "https://engineering.atspotify.com/2015/11/what-made-discover-weekly-one-of-our-most-successful-feature-launches-to-date",
+   "source": "Spotify Engineering, англ.",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-tbank-seq",
+   "kind": "case",
+   "company": "Т-Банк",
+   "title": "Использование последовательного тестирования для уменьшения размера выборки",
+   "url": "https://habr.com/ru/articles/876984",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-avito-offers",
+   "kind": "case",
+   "company": "Авито",
+   "title": "Эволюция фичи за три года: кейс рассылки спецпредложений Авито",
+   "url": "https://vc.ru/design/883049-evolyuciya-fichi-za-tri-goda-keis-rassylki-specpredlozhenii-avito",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-hoff",
+   "kind": "case",
+   "company": "Hoff",
+   "title": "Как запустить A/B тест и получить достоверный результат: кейс Adventum и Hoff",
+   "url": "https://www.sostav.ru/blogs/269538/57635",
+   "source": "Sostav",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "c-avito-split",
+   "kind": "case",
+   "company": "Авито",
+   "title": "Как мы в Авито используем split-тесты для оценки алгоритмов продвижения объявлений",
+   "url": "https://habr.com/en/companies/avito/articles/927606",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-slack",
+   "kind": "story",
+   "company": "Slack",
+   "title": "Придумать неудачную онлайн-игру и превратить её в популярный корпоративный мессенджер: история Slack и его основателя",
+   "url": "https://vc.ru/story/80445-pridumat-neudachnuyu-onlain-igru-i-prevratit-ee-v-populyarnyi-korporativnyi-messendzher-istoriya-slack-i-ego-osnovatelya",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-netflix",
+   "kind": "story",
+   "company": "Netflix",
+   "title": "Из DVD-проката в мирового гиганта с аудиторией в 302 млн человек: секреты маркетинговых побед Netflix",
+   "url": "https://habr.com/ru/post/906600",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-tinkoff",
+   "kind": "story",
+   "company": "Тинькофф (Т-Банк)",
+   "title": "Краткая история «Тинькофф Банка»",
+   "url": "https://vc.ru/420682-kratkaya-istoriya-tinkoff-banka",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-airbnb",
+   "kind": "story",
+   "company": "Airbnb",
+   "title": "Airbnb: как был создан гостиничный гигант",
+   "url": "https://habr.com/ru/post/918406",
+   "source": "Хабр",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-whatsapp",
+   "kind": "story",
+   "company": "WhatsApp",
+   "title": "WhatsApp: История роста мессенджера без маркетинга",
+   "url": "https://vc.ru/flood/5924-whatsapp-growth",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-instagram",
+   "kind": "story",
+   "company": "Instagram",
+   "title": "Ударная пятилетка: как Instagram покорил мир",
+   "url": "https://www.sostav.ru/publication/istoriya-brenda-instagram-19045.html",
+   "source": "Sostav",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-wildberries",
+   "kind": "story",
+   "company": "Wildberries",
+   "title": "История Wildberries: от каталогов одежды до маркетплейса",
+   "url": "https://selsup.ru/blog/istoriya-wildberries-ot-katalogov-do-marketpleysa/",
+   "source": "SelSup",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-spotify",
+   "kind": "story",
+   "company": "Spotify",
+   "title": "The Little Hack That Could: The Story of Spotify’s “Discover Weekly” Recommendation Engine",
+   "url": "https://spectrum.ieee.org/amp/the-little-hack-that-could-the-story-of-spotifys-discover-weekly-recommendation-engine-2650274671",
+   "source": "IEEE Spectrum, англ.",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-airbnb-pg",
+   "kind": "story",
+   "company": "Airbnb",
+   "title": "The Airbnbs",
+   "url": "https://paulgraham.com/airbnbs.html",
+   "source": "Paul Graham, англ.",
+   "added": "2026-12-04"
+  },
+  {
+   "id": "h-wb-site",
+   "kind": "story",
+   "company": "Wildberries",
+   "title": "Wildberries уже 17 лет. Как менялся сайт. Смотрим фотоархив",
+   "url": "https://vc.ru/marketplace/305743-wildberries-uzhe-17-let-kak-menyalsya-sait-smotrim-fotoarhiv",
+   "source": "vc.ru",
+   "added": "2026-12-04"
+  }
+ ]
+}

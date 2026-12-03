@@ -213,21 +213,10 @@
    "focus": [
     {
      "id": "w3-cohorts",
-     "name": "Когорты и разбор падений",
+     "name": "Когорты",
      "style": "outline",
      "ids": [
-      "sql-cohort-steps",
-      "c-dau-first",
-      "c-dau-slices",
-      "c-drop-order",
-      "c-seasonality",
-      "c-aov-up-rev-down",
-      "c-cohort-retention",
-      "c-simpson",
-      "c-cart-redesign",
-      "c-nps-drop",
-      "c-orders-up-profit-down",
-      "c-courier-load"
+      "sql-cohort-steps"
      ]
     },
     {
@@ -368,25 +357,6 @@
       "m-approval-tradeoff",
       "m-active-cards"
      ]
-    },
-    {
-     "id": "w4-articles",
-     "name": "Кейсы из статей",
-     "style": "lav",
-     "ids": [
-      "art-samokat-metric",
-      "art-samokat-guard",
-      "art-samokat-offline",
-      "art-samokat-decision",
-      "art-otp-priority",
-      "art-otp-guardrail",
-      "art-otp-split",
-      "art-otp-drop",
-      "art-duo-why",
-      "art-duo-curr",
-      "art-duo-choose",
-      "art-duo-risk"
-     ]
     }
    ],
    "links": [
@@ -427,23 +397,6 @@
       "s-novelty",
       "s-cuped",
       "s-ratio"
-     ]
-    },
-    {
-     "id": "w5-cases",
-     "name": "Продуктовые кейсы: оценка фич",
-     "style": "outline",
-     "ids": [
-      "c-before-after",
-      "c-repeat-button",
-      "c-discount-guardrails",
-      "c-dau-target",
-      "c-loyalty",
-      "c-feature-order",
-      "c-no-ab",
-      "c-active-cards",
-      "c-ai-assistant",
-      "c-edtech-reminders"
      ]
     }
    ],

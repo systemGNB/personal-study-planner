@@ -40,7 +40,7 @@
     roundSize: 10, dailyNewDefault: 10, intervals: [0, 3, 7, 14, 30, 60, 90], learnedBox: 2,
     xp: { r: 10, p: 5, w: 2 }, levels: [[0, 'Стажёр']]
   };
-  var VERSION = '', TOPICS = [], TOPIC = {}, QS = [], BY_ID = {}, WEEKS = [], CHANGES = [], CONCEPTS = {};
+  var VERSION = '', TOPICS = [], TOPIC = {}, QS = [], BY_ID = {}, WEEKS = [], CHANGES = [], CONCEPTS = {}, READING = [];
 
   // =====================================================================
   // Хранилище прогресса
@@ -65,7 +65,7 @@
     snapT = setTimeout(function () {
       if (!QS.length || !window.caches) return;
       try {
-        var due = dueList().filter(dailyOk).length, nl = Math.min(newLeft(), newList(weekScope()).filter(dailyOk).length);
+        var left = dayLeft().length, due = left, nl = left;
         var sk = streak(), act = !!(S.days[today()] && S.days[today()].rounds);
         var snap = { day: today(), done: due + nl === 0, due: due, 'new': nl, streak: sk, streakTomorrow: act ? sk : 0, terms: pushTerms('term'), excel: pushTerms('excel') };
         caches.open('trainer-state').then(function (c) {
@@ -177,15 +177,16 @@
 
   function loadData() {
     return fetchJSON('data/manifest.json').then(function (m) {
-      return Promise.all([opt(m.config), opt(m.topics), opt(m.weeks), opt(m.changelog), opt(m.concepts)].concat((m.packs || []).map(opt)))
+      return Promise.all([opt(m.config), opt(m.topics), opt(m.weeks), opt(m.changelog), opt(m.concepts), opt(m.reading)].concat((m.packs || []).map(opt)))
         .then(function (r) {
           if (r[0]) for (var k in r[0]) CFG[k] = r[0][k];
           if (r[1]) { TOPICS = r[1].topics || []; TOPIC = {}; TOPICS.forEach(function (t) { TOPIC[t.id] = t; }); }
           if (r[2]) WEEKS = r[2].weeks || [];
           if (r[3]) CHANGES = r[3].entries || [];
           if (r[4]) CONCEPTS = r[4].concepts || {};
+          if (r[5]) READING = r[5].items || [];
           var qs = [], seen = {};
-          r.slice(5).forEach(function (p) {
+          r.slice(6).forEach(function (p) {
             if (!p) return;
             (p.questions || []).forEach(function (q) {
               if (!q || !q.id || seen[q.id] || !TYPES[q.type] || !TOPIC[q.topic]) return; // незнакомое пропускаем, а не падаем
@@ -239,13 +240,56 @@
   }
   function dueList(f) {
     var t = today();
-    return QS.filter(function (q) { var s = st(q.id); return s && s.due <= t && inScope(q, f); })
-      .sort(function (a, b) { return st(a.id).due < st(b.id).due ? -1 : 1; });
+    var n = sessNow();
+    return QS.filter(function (q) { var s = st(q.id); return s && s.dn <= n && inScope(q, f); })
+      .sort(function (a, b) { return st(a.id).dn - st(b.id).dn; });
   }
   function newList(f) { return QS.filter(function (q) { return !st(q.id) && inScope(q, f); }); }
   function dailyNew() { return S.settings.dailyNew || CFG.dailyNewDefault; }
   function dayRec(d) { d = d || today(); return S.days[d] || (S.days[d] = { rounds: 0, answers: 0, fresh: 0 }); }
   function newLeft() { return Math.max(0, dailyNew() - dayRec().fresh); }
+
+  // ===== Набор дня: по N вопросов из каждой группы (SQL, Excel, метрики, статистика) =====
+  // Набор собирается один раз на день занятий и не меняется, пока ты не начнёшь следующий день занятий.
+  function perTopic() { return S.settings.perTopic || CFG.dailyPerTopic || 5; }
+  function dailyGroups() { return CFG.daily || [{ name: 'Все темы', topics: TOPICS.filter(function (t) { return !t.extra; }).map(function (t) { return t.id; }) }]; }
+  function placeRank() {
+    if (placeRank.v === VERSION && placeRank.m) return placeRank.m;
+    var m = {}; WEEKS.forEach(function (w, wi) { (w.focus || []).forEach(function (b) { (b.ids || []).forEach(function (id) { if (!(id in m)) m[id] = wi; }); }); });
+    placeRank.m = m; placeRank.v = VERSION; return m;
+  }
+  function buildDaySet() {
+    var n = sessNow(), per = perTopic(), rank = placeRank(), maxDue = CFG.dailyMaxDue == null ? 3 : CFG.dailyMaxDue;
+    var old = S.dayset && S.dayset.sess === n ? S.dayset : null;
+    var groups = dailyGroups().map(function (g) {
+      var inG = function (q) { return g.topics.indexOf(q.topic) >= 0 && !isExtra(q); };
+      var due = dueList().filter(inG);
+      // новые: сначала из прошлых и текущей недели, потом будущие недели, потом остальные; внутри — вперемешку
+      var fresh = shuffle(QS.filter(function (q) { return inG(q) && !st(q.id); }))
+        .sort(function (a, b) { var x = a.id in rank ? rank[a.id] : 99, y = b.id in rank ? rank[b.id] : 99; return x - y; });
+      var ids = due.slice(0, maxDue).map(function (q) { return q.id; });
+      fresh.forEach(function (q) { if (ids.length < per) ids.push(q.id); });
+      due.slice(maxDue).forEach(function (q) { if (ids.length < per) ids.push(q.id); });
+      return { name: g.name, ids: ids.slice(0, per) };
+    });
+    var all = []; groups.forEach(function (g) { all = all.concat(g.ids); });
+    var done = {}; if (old) all.forEach(function (id) { if (old.done[id]) done[id] = 1; });
+    S.dayset = { sess: n, per: per, ver: VERSION, groups: groups, ids: all, done: done };
+    save(); return S.dayset;
+  }
+  function daySet() {
+    if (!QS.length) return { groups: [], ids: [], done: {} };
+    var d = S.dayset;
+    if (!d || d.sess !== sessNow() || d.per !== perTopic()) return buildDaySet();
+    return d;
+  }
+  function dayLeft() { var d = daySet(); return d.ids.filter(function (id) { return !d.done[id] && BY_ID[id]; }); }
+  // для раунда: чередуем группы, чтобы не шло 5 SQL подряд
+  function dayLeftMixed() {
+    var d = daySet(), lists = d.groups.map(function (g) { return shuffle(g.ids.filter(function (id) { return !d.done[id] && BY_ID[id]; })); }), out = [];
+    for (var i = 0; lists.some(function (l) { return l.length; }); i++) lists.forEach(function (l) { if (l.length) out.push(BY_ID[l.shift()]); });
+    return out;
+  }
   function weakness(q) { var s = st(q.id); if (!s) return 0; var n = s.right + s.wrong + (s.partial || 0); return n ? (s.wrong + 0.5 * (s.partial || 0)) / n : 0; }
   function weakList(f) {
     return QS.filter(function (q) { return weakness(q) > 0 && !isLearned(q.id) && inScope(q, f); }) // выученные выходят из списка
@@ -254,21 +298,28 @@
 
   // Последний ответ по каждому вопросу (из журнала)
   function lastMap() { var m = {}; S.log.forEach(function (l) { m[l.id] = l; }); return m; }
-  // Повторы вне расписания: не берём то, на что верно ответила в последние 3 дня; дальше — что давно не видела
+  // Дни занятий: день, в который был хотя бы один ответ. Интервалы считаются в них, а не в календарных днях,
+  // поэтому пропущенные дни ничего не сдвигают — вопросы ждут следующего входа.
+  function sessNow() { var ss = S.sess || { n: 0, last: '' }; return ss.last === today() ? ss.n : ss.n + 1; }
+  function sessTouch() { var t = today(); if (!S.sess) S.sess = { n: 0, last: '' }; if (S.sess.last !== t) { S.sess.n++; S.sess.last = t; } return S.sess.n; }
+  function sessIndex() { var m = {}, n = 0; S.log.forEach(function (l) { if (!m[l.d]) m[l.d] = ++n; }); return m; }
+  // Повторы вне расписания: не берём то, на что верно ответила в последние 3 дня занятий; дальше — что давно не видела
   function restOrder(pool) {
-    var m = lastMap(), from = addDays(today(), -2);
-    return shuffle(pool).filter(function (q) { var l = m[q.id]; return !(l && l.g === 'r' && l.d >= from); })
+    var m = lastMap(), ix = sessIndex(), from = sessNow() - 2;
+    return shuffle(pool).filter(function (q) { var l = m[q.id]; return !(l && l.g === 'r' && ix[l.d] >= from); })
       .sort(function (a, b) { var x = m[a.id] ? m[a.id].d : '', y = m[b.id] ? m[b.id].d : ''; return x < y ? -1 : x > y ? 1 : 0; });
   }
-  // Переход на новые интервалы: верный ответ больше не возвращается на следующий день
+  // Переход на расписание по дням занятий (и интервалы 3–7–14–30…)
   function migrateIntervals() {
-    if (S.settings.iv === 3) return;
-    var m = lastMap(), I = CFG.intervals;
+    if (S.settings.iv === 4) return;
+    var m = lastMap(), ix = sessIndex(), I = CFG.intervals, dates = Object.keys(ix);
+    S.sess = { n: dates.length, last: dates.length ? dates[dates.length - 1] : '' };
     Object.keys(S.q).forEach(function (id) {
-      var s = S.q[id], l = m[id];
-      if (s && l && l.g === 'r' && s.box >= 1) { var d = addDays(l.d, I[Math.min(s.box, I.length - 1)]); if (d > s.due) s.due = d; }
+      var s = S.q[id], l = m[id]; if (!s) return;
+      if (!l) { s.dn = sessNow(); return; }
+      s.dn = ix[l.d] + (l.g === 'r' ? I[Math.min(Math.max(s.box, 1), I.length - 1)] : 1);
     });
-    S.settings.iv = 3; save();
+    S.settings.iv = 4; save();
   }
 
   // Работа над ошибками = «Не помню» + ошибки; сначала «Не помню», затем самые слабые
@@ -279,20 +330,21 @@
   }
 
   function grade(q, g, mode) {
-    var t = today(), s = st(q.id), isNew = !s, I = CFG.intervals;
-    if (!s) s = S.q[q.id] = { box: 0, due: t, right: 0, wrong: 0, partial: 0 };
-    var early = (mode === 'free' || mode === 'weak' || mode === 'tag') && s.due > t; // досрочный повтор не двигает вверх
+    var t = today(), s = st(q.id), isNew = !s, I = CFG.intervals, k = sessTouch();
+    if (!s) s = S.q[q.id] = { box: 0, dn: k, right: 0, wrong: 0, partial: 0 };
+    var early = (mode === 'free' || mode === 'weak' || mode === 'tag') && s.dn > k; // досрочный повтор не двигает вверх
     if (g === 'r') {
       s.right++;
-      if (!early) { s.box = Math.min(s.box + 1, I.length - 1); s.due = addDays(t, I[s.box]); }
+      if (!early) { s.box = Math.min(s.box + 1, I.length - 1); s.dn = k + I[s.box]; }
       if (s.box >= CFG.learnedBox && !s.learnedAt) s.learnedAt = t;
     } else if (g === 'p') {
       s.partial = (s.partial || 0) + 1;
-      if (!early) { s.box = Math.max(s.box, 1); s.due = addDays(t, 1); }
+      if (!early) { s.box = Math.max(s.box, 1); s.dn = k + 1; }
     } else {
-      s.wrong++; s.box = 0; s.due = addDays(t, 1);
+      s.wrong++; s.box = 0; s.dn = k + 1;
     }
     var dr = dayRec(); dr.answers++; if (isNew) dr.fresh++;
+    if (S.dayset && S.dayset.sess === k && S.dayset.ids.indexOf(q.id) >= 0) S.dayset.done[q.id] = 1;
     S.xp += CFG.xp[g];
     S.log.push({ d: t, id: q.id, g: g });
     if (q.type === 'find' && g !== 'w') S.found++;
@@ -403,7 +455,7 @@
           // отменить автооценку «неверно» и засчитать как верно
           S.log.pop(); S.xp -= CFG.xp.w; dayRec().answers--;
           var s = st(q.id); s.wrong = Math.max(0, s.wrong - 1);
-          if (ui.prev) { s.box = ui.prev.box; s.due = ui.prev.due; } else { s.box = 0; s.due = today(); }
+          if (ui.prev) { s.box = ui.prev.box; s.dn = ui.prev.dn; } else { s.box = 0; s.dn = sessNow(); }
           ui.overridden = true; finishQ('r');
         },
         blocks: function (q, ui) { ui.showBlocks = true; },
@@ -562,7 +614,7 @@
     if (LOCKED) return renderLock();
     if (R) return renderRound();
     if (sub === 'report') return renderReport();
-    if (tab === 'home') { renderHome(); pushSnap(); } else if (tab === 'week') renderWeek(); else renderProgress();
+    if (tab === 'home') { renderHome(); pushSnap(); } else if (tab === 'week') renderWeek(); else if (tab === 'read') renderRead(); else renderProgress();
   }
 
   // =====================================================================
@@ -584,13 +636,19 @@
   }
 
   function renderHome() {
-    var t = today(), d = parse(t), due = dueList().filter(dailyOk).length, nl = Math.min(newLeft(), newList(weekScope()).filter(dailyOk).length), sk = streak(), weak = fixList().length, cs = casesAvailable();
+    var t = today(), d = parse(t), sk = streak(), weak = fixList().length, cs = casesAvailable();
+    var ds = daySet(), left = dayLeft().length, total = ds.ids.length;
     var html = '<div class="top"><div><h1>Тренажёр</h1><div class="date">' + WD[d.getDay()] + ', ' + human(t) + '</div></div>' +
       '<div class="chips"><span class="chip">🔥 ' + sk + '</span><span class="chip">' + S.xp + ' XP</span></div></div>';
     html += '<div class="hero">' + BLOB + '<h1>Раунд дня</h1>';
     if (!QS.length) html += '<p>Вопросы не загрузились. Подключись к интернету один раз и открой приложение снова.</p></div>';
-    else if (due + nl > 0) html += '<p>К повторению: <b>' + due + '</b> · Новых: <b>' + nl + '</b></p><button class="btn light" data-act="start">Начать раунд</button></div>';
-    else html += '<p>На сегодня всё: повторы сделаны, новые вопросы дня открыты.</p><button class="btn light" data-act="free">Свободная тренировка</button></div>';
+    else if (left > 0) {
+      html += '<p>Осталось <b>' + left + '</b> из ' + total + '</p><div class="dgroups">' + ds.groups.map(function (g) {
+        var l = g.ids.filter(function (id) { return !ds.done[id]; }).length;
+        return '<span class="dg' + (l ? '' : ' ok') + '">' + esc(g.name) + '&nbsp;<b>' + (l ? l : '✓') + '</b></span>';
+      }).join('') + '</div><button class="btn light" data-act="start">' + (left < total ? 'Продолжить' : 'Начать') + '</button></div>';
+    }
+    else html += '<p>На сегодня всё. Новый набор появится, когда придёшь в следующий раз.</p><button class="btn light" data-act="free">Свободная тренировка</button></div>';
     html += weekDays();
     if (weak) html += '<button class="card row weak" data-act="weak" style="width:100%;text-align:left"><div><h3>Работа над ошибками</h3><div class="muted small">' + weak + ' ' + plural(weak, 'вопрос', 'вопроса', 'вопросов') + ': ошибки и «Не&nbsp;помню»</div></div><span class="link">Начать</span></button>';
     if (cs) html += '<button class="card row" data-act="cases" style="width:100%;text-align:left"><div><h3>Кейсы недели</h3><div class="muted small">' + cs + ' ' + plural(cs, 'кейс', 'кейса', 'кейсов') + ' с развёрнутым ответом</div></div><span class="link">Решать</span></button>';
@@ -661,10 +719,11 @@
       if (items.length < N) items = items.concat(shuffle(pool.filter(function (q) { return !st(q.id) && items.indexOf(q) < 0; })));
       items = items.slice(0, N);
     } else {
-      var due = dueList(f), fresh = shuffle(newList(f || weekScope()));
-      if (!f) { due = due.filter(dailyOk); fresh = fresh.filter(dailyOk); }
-      fresh = fresh.slice(0, newLeft());
-      items = due.slice(0, N); fresh.forEach(function (q) { if (items.length < N) items.push(q); });
+      if (!f) items = dayLeftMixed().slice(0, N);
+      else {
+        var due = dueList(f), fresh = shuffle(newList(f));
+        items = due.slice(0, N); fresh.forEach(function (q) { if (items.length < N) items.push(q); });
+      }
       if (!items.length) return QS.some(function (q) { return inScope(q, f) && (f || dailyOk(q)); }) ? startRound('free', f) : toast('Здесь пока нет вопросов');
     }
     if (!items.length) return toast('Здесь пока нет вопросов');
@@ -726,7 +785,7 @@
 
   function finishQ(g) {
     var q = R.items[R.i], s = st(q.id);
-    R.ui.prev = s ? { box: s.box, due: s.due } : null; // для «Засчитать как верно»
+    R.ui.prev = s ? { box: s.box, dn: s.dn } : null; // для «Засчитать как верно»
     R.ui.g = g; grade(q, g, R.mode); R.res[R.i] = g;
   }
 
@@ -850,14 +909,43 @@
     }
     html += '<h2>Настройки</h2><div class="card"><h3>Оформление</h3><div class="seg mt">';
     SKINS.forEach(function (k) { html += '<button data-act="skin" data-k="' + k[0] + '" class="' + ((S.settings.skin || 'accent') === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; });
-    html += '</div></div><div class="card"><h3>Новых вопросов в день</h3><div class="seg mt">';
-    [5, 10, 15, 20].forEach(function (n) { html += '<button data-act="daily" data-n="' + n + '" class="' + (dailyNew() === n ? 'on' : '') + '">' + n + '</button>'; });
+    html += '</div></div><div class="card"><h3>Вопросов в день по каждой теме</h3><p class="small muted">SQL, Excel, метрики и статистика — по столько вопросов в наборе дня.</p><div class="seg mt">';
+    [3, 5, 7, 10].forEach(function (n) { html += '<button data-act="daily" data-n="' + n + '" class="' + (perTopic() === n ? 'on' : '') + '">' + n + '</button>'; });
     html += '</div></div>';
     html += '<div class="card" id="pushCard">' + pushCardHtml() + '</div>';
     html += '<div class="card"><h3>Копия прогресса</h3><p class="small muted">Прогресс хранится в памяти телефона. Если очистить данные браузера, он пропадёт. Раз в неделю сохраняй копию в файл.</p>' +
       '<div class="actions"><button class="btn full" data-act="export">Сохранить копию прогресса</button><button class="btn ghost full" data-act="import">Загрузить копию</button></div><input type="file" id="importFile" accept="application/json,.json" hidden></div>';
     if (!PUSH.checked) pushRefresh().then(pushCardUpdate);
     html += '<div class="card"><h3>Вопросы</h3><p class="small muted">В банке ' + QS.length + ' ' + plural(QS.length, 'вопрос', 'вопроса', 'вопросов') + (VERSION ? ' · версия ' + esc(VERSION) : '') + '. С интернетом обновляется при каждом открытии.</p><button class="btn ghost full mt" data-act="update">Проверить обновления</button></div>';
+    $('#view').innerHTML = html;
+  }
+
+  // ===== Читать: кейсы, статьи и истории продуктов — ссылки, по 3 на выбор, без вопросов =====
+  var READ_KINDS = [['case', 'Кейсы и статьи'], ['story', 'Истории продуктов']];
+  function readDone(id) { return !!(S.read && S.read[id]); }
+  function readCard(it) {
+    return '<div class="card rd"><div class="rd-co">' + esc(it.company) + '<span class="muted"> · ' + esc(it.source || '') + '</span></div>' +
+      '<a class="rd-t" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + '</a>' +
+      '<div class="rd-act"><a class="btn small-btn" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">Открыть</a>' +
+      '<button class="btn ghost small-btn" data-act="readdone" data-id="' + esc(it.id) + '">Прочитала</button></div></div>';
+  }
+  function renderRead() {
+    var html = '<div class="top"><div><h1>Читать</h1><div class="date">Кейсы, статьи и истории продуктов</div></div></div>';
+    if (!READING.length) html += '<div class="card muted">Список не загрузился. Подключись к интернету и открой приложение снова.</div>';
+    READ_KINDS.forEach(function (k) {
+      var all = READING.filter(function (it) { return it.kind === k[0]; });
+      if (!all.length) return;
+      var unread = all.filter(function (it) { return !readDone(it.id); }), read = all.filter(function (it) { return readDone(it.id); });
+      html += '<h2>' + k[1] + '</h2>';
+      if (!unread.length) html += '<div class="card muted small">Всё прочитано. Новые появятся с обновлением.</div>';
+      unread.slice(0, 3).forEach(function (it) { html += readCard(it); });
+      if (unread.length > 3) html += '<p class="small muted rd-more">Ещё ' + (unread.length - 3) + ' в очереди — появятся, когда отметишь прочитанное.</p>';
+      if (read.length) {
+        html += '<details class="rd-done"><summary>Прочитано: ' + read.length + '</summary>' + read.map(function (it) {
+          return '<div class="rd-line"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(it.company) + '.</b> ' + esc(it.title) + '</a><button class="link" data-act="readundo" data-id="' + esc(it.id) + '">Вернуть</button></div>';
+        }).join('') + '</details>';
+      }
+    });
     $('#view').innerHTML = html;
   }
 
@@ -932,7 +1020,7 @@
     wprev: function () { if (weekIdx > 0) { weekIdx--; renderWeek(); } },
     wnext: function () { if (weekIdx < WEEKS.length - 1) { weekIdx++; renderWeek(); } },
     skin: function (el) { S.settings.skin = el.getAttribute('data-k'); save(); applySkin(); renderProgress(); },
-    daily: function (el) { S.settings.dailyNew = +el.getAttribute('data-n'); save(); renderProgress(); },
+    daily: function (el) { S.settings.perTopic = +el.getAttribute('data-n'); save(); renderProgress(); },
     export: function () { exportProgress(); },
     import: function () { $('#importFile').click(); },
     update: function () {
@@ -965,6 +1053,8 @@
       if (!PUSH.sub) return;
       PUSH.sub.unsubscribe().then(function () { PUSH.sub = null; pushCardUpdate(); toast('Уведомления выключены'); });
     },
+    readdone: function (el) { if (!S.read) S.read = {}; S.read[el.getAttribute('data-id')] = today(); save(); renderRead(); },
+    readundo: function (el) { if (S.read) delete S.read[el.getAttribute('data-id')]; save(); renderRead(); },
     copyreport: function () {
       var ta = $('#reportText'), txt = ta.value;
       function fallback() { ta.removeAttribute('readonly'); ta.focus(); ta.select(); try { document.execCommand('copy'); toast('Скопировано'); } catch (e) { toast('Выдели текст и скопируй вручную'); } ta.setAttribute('readonly', ''); }
